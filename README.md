@@ -1,49 +1,36 @@
-# Xmip repository template — Rust
+# xmip-core-report-resilience
 
-This repository is the starter snapshot for a Rust Xmip module repository. It is
-not an Xmip runtime capability.
+The Resilience Report: every single point of failure a cluster's
+`cluster.xmip` gives, each standby's lag behind its primary, and what a
+failover would lose (ADR-0072, amendments 2026-11-12 and 2026-12-09). A
+technology of [xmip-core-report](https://github.com/xmip-io/xmip-core-report),
+whose shared opening it answers through: a `report::whole::Whole`, listed
+as a Quest taking no parameter, opened on a cluster's file read whole and
+answering one `report::Sheet` of findings.
 
-For a .NET 11 surface — the PowerShell module, the desktop graphical user
-interface (GUI) in .NET Multi-platform App UI (MAUI) or the Blazor web GUI
-— use
-[xmip-template-dotnet](https://github.com/xmip-io/xmip-template-dotnet)
-instead. Architecture decision record ADR-0014: those surfaces are .NET 11
-over the C application binary interface (ABI); the command line is Rust, on
-the runtime's traits (amendments 2026-10-12 and 2026-11-17).
+A row per role, one for Xmip Storage, one for its standbys' lag and one per
+piece of work — a Receive Location, a Send Port, a Work Process — with the
+nodes it is on. A part only one node stands for, or none, is a gap with the
+setting that closes it; Xmip Storage with standbys is a gap while a primary
+that vanishes is waited for, never replaced, until a witness is built
+(ADR-0056, amendment 2026-11-08; open problem 45), and the lag row says
+where every surface shows each standby's lag; a Send Port naming no second
+Send Location to fail over to says the Message fails once its retries are
+spent. What it presents is `configure::redundancy`'s one reading of the
+file; this module holds the rows and their words alone.
 
-A repository generated from this template has independent history. Later
-template changes do not rewrite generated repositories, but for one file:
-`.github/workflows/verify.yml`, which `Sync-XmipEstate -Workflow` writes from
-here into every module, and `test/Workflow.Test.ps1` in the estate holds the
-same.
+```rust
+use report::Probe;
 
-## Before implementation
+let answer = report_resilience::REPORT.open(&installation, None, Some("Xmip Storage"))?;
+```
 
-Follow [TEMPLATE_SETUP.md](TEMPLATE_SETUP.md), and item 3 first. The new
-repository must be classified and declared in the authoritative Xmip
-architecture manifest before its responsibility or dependencies are treated as
-accepted architecture.
-
-## Building
-
-A module builds only inside the Xmip estate. Mounted there, it is a member of
-the estate's one Cargo workspace and takes its version, edition, license,
-publish setting and lints from the estate's root `Cargo.toml`, and its
-toolchain from the root's `rust-toolchain.toml` (ADR-0016, amendment
-2026-11-27); it writes its own only where it differs.
-
-## Shared governance
-
-Repository-specific licensing remains explicit in [LICENSE](LICENSE).
-Contribution, security, support, issue and pull-request defaults are inherited
-from [xmip-io/.github](https://github.com/xmip-io/.github) when they are
-not overridden locally.
+The runtime lists it among Xmip's own and opens it through
+`xmip_operate.h` section 25 on every surface: `xmip report Resilience`,
+`Get-XmipReport -Name Resilience` and the GUI's Reports view.
 
 ## Verification
 
-The included workflow is manual-only and calls the versioned shared workflow at
-`xmip-io/.github@v1`. It does not run on pushes, pull requests or a
-schedule.
-
-The ordered stages are formatting, semantic analysis, linting, compilation and
-linking, and test execution. Packaging and publishing are not configured.
+`cargo test -p xmip-core-report-resilience`: the Reference Environment's
+parts and single points, a part one node stands for, and the answer opened
+on the test cluster and refused on a node's own configuration.

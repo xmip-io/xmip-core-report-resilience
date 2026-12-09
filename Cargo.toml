@@ -1,21 +1,31 @@
 [package]
-name = "xmip-template-rust"
+name = "xmip-core-report-resilience"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/xmip-io/xmip-template-rust"
-description = "Starter template for a Rust Xmip module repository."
+repository = "https://github.com/xmip-io/xmip-core-report-resilience"
+description = "The Resilience Report: every single point of failure a cluster's file gives, each standby's lag behind its primary and what a failover would lose. A xmip-core-report technology."
 publish.workspace = true
 
 [lib]
 path = "src/lib.rs"
 
-# Another estate crate is taken from the root's [workspace.dependencies], by
-# path, under the key the root holds for it, with what is this crate's own
-# beside it (TEMPLATE_SETUP.md, *Depending on another Xmip module*):
-#
-#     xmip-context = { workspace = true }
 [dependencies]
+# A technology depends on its parent capability, never the reverse
+# (repository-model.md): the shared opening every Report answers through,
+# a Report reading a cluster's file whole (`report::whole`) and its rows.
+report = { workspace = true }
+# What it presents: configure's one reading of how many of each part a
+# cluster's file gives (`configure::redundancy`).
+configure = { workspace = true }
+# A Location's side, as a row says what is behind it.
+xcore = { workspace = true }
+
+[dev-dependencies]
+# The installation a test composes (`report::fixture`), and the test
+# cluster, the Reference Environment (`configure::fixture`).
+report = { workspace = true, features = ["test-support"] }
+configure = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true
