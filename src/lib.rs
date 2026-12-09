@@ -18,8 +18,8 @@
 //! A module of its own, `xmip-core-report-resilience`, answering through the
 //! shared opening of `xmip-core-report` (the owner, 2026-12-09: *Prefer
 //! repos, modules instead of baking things into an existing module or
-//! repo where functionality, enums or objects does not belong*); the
-//! runtime lists it among Xmip's own.
+//! repo where functionality, enums or objects does not belong*);
+//! xmip-core-operate carries it into the runtime's list.
 
 use configure::placed::Placed;
 use configure::port::Failover;
