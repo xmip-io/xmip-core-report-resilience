@@ -26,8 +26,8 @@ use configure::port::Failover;
 use configure::redundancy::{self, Redundancy, Send, Storage, Work};
 use xcore::settings::Applies;
 
-use report::{Action, Behind, Finding, Line};
 use report::whole::Whole;
+use report::{Action, Behind, Finding, Line};
 
 /// The Resilience Report, as it is listed and opened: a row per part, its
 /// detail the nodes the part is on.

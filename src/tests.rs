@@ -1,8 +1,8 @@
 use configure::fixture::test_cluster;
 
 use super::*;
-use report::{Probe, State};
 use report::fixture::{Composed, LOCATIONS};
+use report::{Probe, State};
 
 fn row<'r>(rows: &'r [Line], name: &str) -> &'r Line {
     rows.iter()
