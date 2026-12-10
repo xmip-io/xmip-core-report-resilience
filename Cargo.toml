@@ -22,9 +22,8 @@ configure = { workspace = true }
 xcore = { workspace = true }
 
 [dev-dependencies]
-# The installation a test composes (`report::fixture`), and the test
-# cluster, the Reference Environment (`configure::fixture`).
-report = { workspace = true, features = ["test-support"] }
+# The test cluster, the Reference Environment (`configure::fixture`); the
+# installation a test composes is `report::fixture`.
 configure = { workspace = true, features = ["test-support"] }
 
 [lints]

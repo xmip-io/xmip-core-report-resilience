@@ -130,7 +130,7 @@ fn a_part_only_one_of_which_stands_is_a_gap() {
 #[test]
 fn opened_it_answers_the_one_shape_on_the_cluster_s_file() {
     let cluster = test_cluster();
-    let whole = Composed::cluster(&cluster.text);
+    let whole = Composed::cluster(&cluster.text, Vec::new());
     let answer = REPORT.open(&whole, None, None).expect("opens");
     assert!(
         answer["title"]

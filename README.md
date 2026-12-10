@@ -4,9 +4,9 @@ The Resilience Report: every single point of failure a cluster's
 `cluster.xmip` gives, each standby's lag behind its primary, and what a
 failover would lose (ADR-0072, amendments 2026-11-12 and 2026-12-09). A
 technology of [xmip-core-report](https://github.com/xmip-io/xmip-core-report),
-whose shared opening it answers through: a `report::whole::Whole`, listed
-as a Quest taking no parameter, opened on a cluster's file read whole and
-answering one `report::Sheet` of findings.
+whose shared opening it answers through: a `report::whole::Whole`, the
+`Probe` of a Quest taking no parameter, opened on a cluster's file read
+whole and answering one `report::Sheet` of findings.
 
 A row per role, one for Xmip Storage, one for its standbys' lag and one per
 piece of work — a Receive Location, a Send Port, a Work Process — with the
@@ -25,8 +25,9 @@ use report::Probe;
 let answer = report_resilience::REPORT.open(&installation, None, Some("Xmip Storage"))?;
 ```
 
-xmip-core-operate, the library every surface loads, carries it into the
-runtime's list, which opens it through `xmip_operate.h` section 25 on
+xmip-core-operate, the library every surface loads, lists it by `NAME`
+and `COVERS` among Xmip's own and carries it into the runtime's list,
+which opens it through `xmip_operate.h` section 25 on
 every surface: `xmip report Resilience`, `Get-XmipReport -Name
 Resilience` and the GUI's Reports view.
 

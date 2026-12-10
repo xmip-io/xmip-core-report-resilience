@@ -29,12 +29,17 @@ use xcore::settings::Applies;
 use report::whole::Whole;
 use report::{Action, Behind, Finding, Line};
 
-/// The Resilience Report, as it is listed and opened: a row per part, its
-/// detail the nodes the part is on.
+/// The Report's name, as it is listed and opened by.
+pub const NAME: &str = "Resilience";
+
+/// What it covers, in a sentence.
+pub const COVERS: &str = "Every single point of failure, each standby's lag behind its primary, \
+                          and what a failover would lose.";
+
+/// The Resilience Report, as it is opened: a row per part, its detail the
+/// nodes the part is on.
 pub const REPORT: Whole = Whole {
-    name: "Resilience",
-    covers: "Every single point of failure, each standby's lag behind its primary, and what \
-             a failover would lose.",
+    name: NAME,
     row: "part",
     detail: "nodes",
     levels: &[
