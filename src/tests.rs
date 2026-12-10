@@ -4,7 +4,7 @@ use super::*;
 use report::fixture::{Composed, LOCATIONS};
 use report::{Probe, State};
 
-fn row<'r>(rows: &'r [Line], name: &str) -> &'r Line {
+fn row<'r>(rows: &'r [Line<'_>], name: &str) -> &'r Line<'r> {
     rows.iter()
         .find(|held| held.name == name)
         .unwrap_or_else(|| panic!("no row '{name}'"))

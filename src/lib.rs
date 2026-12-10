@@ -61,7 +61,7 @@ const RECORD: &str = "ADR-0056";
 ///
 /// # Errors
 /// Where the file does not read as a cluster's.
-pub fn rows(cluster: &str) -> Result<Vec<Line>, String> {
+pub fn rows(cluster: &str) -> Result<Vec<Line<'static>>, String> {
     let given = redundancy::of(cluster)?;
     let mut rows = roles(&given);
     rows.extend(storage(&given.storage));
@@ -70,7 +70,7 @@ pub fn rows(cluster: &str) -> Result<Vec<Line>, String> {
 }
 
 /// A row per role: a gap where one node declares it, or none.
-fn roles(given: &Redundancy) -> Vec<Line> {
+fn roles(given: &Redundancy) -> Vec<Line<'static>> {
     given
         .roles
         .iter()
@@ -81,10 +81,10 @@ fn roles(given: &Redundancy) -> Vec<Line> {
                 .map(|node| Behind::setting(format!("nodes.{node}.roles"), name))
                 .collect();
             let declare = || {
-                vec![Action::Configure {
-                    setting: "nodes.<node>.roles".to_string(),
-                    says: format!("declare '{name}' on a second node"),
-                }]
+                vec![Action::configure(
+                    "nodes.<node>.roles",
+                    format!("declare '{name}' on a second node"),
+                )]
             };
             let finding = match nodes.as_slice() {
                 [] => Finding::gap(
@@ -112,20 +112,22 @@ fn roles(given: &Redundancy) -> Vec<Line> {
                     behind,
                 ),
             };
-            Line::found(format!("The {name} role"), listed(nodes), &finding)
+            Line::found(format!("The {name} role"), listed(nodes), finding)
         })
         .collect()
 }
 
 /// Xmip Storage's row, and its standbys' lag.
-fn storage(storage: &Storage) -> [Line; 2] {
+fn storage(storage: &Storage) -> [Line<'static>; 2] {
     let behind = vec![
         Behind::setting("storage.nodes", storage.listed.join(", ")),
-        Behind::Record(RECORD.to_string()),
+        Behind::Record(RECORD),
     ];
-    let list = || Action::Configure {
-        setting: "storage.nodes".to_string(),
-        says: "list two Storage nodes at least, the first the first primary".to_string(),
+    let list = || {
+        Action::configure(
+            "storage.nodes",
+            "list two Storage nodes at least, the first the first primary",
+        )
     };
     // Each entry by its node's name where it names a node of the file.
     let nodes: Vec<String> = (0_u32..)
@@ -184,15 +186,15 @@ fn storage(storage: &Storage) -> [Line; 2] {
         ),
     };
     [
-        Line::found("Xmip Storage", listed(&nodes), &finding),
-        Line::found("Standby lag", listed(&nodes), &lag),
+        Line::found("Xmip Storage", listed(&nodes), finding),
+        Line::found("Standby lag", listed(&nodes), lag),
     ]
 }
 
 /// One piece of work's row: a gap where one node is able to take it, or
 /// none, and, for a Send Port, where a Message fails once its Send Location
 /// has failed its retries.
-fn worked(work: &Work, given: &Redundancy) -> Line {
+fn worked(work: &Work, given: &Redundancy) -> Line<'static> {
     let mut says = Vec::new();
     let mut actions = Vec::new();
     let mut behind = Vec::new();
@@ -204,18 +206,18 @@ fn worked(work: &Work, given: &Redundancy) -> Line {
     }
     let capability = || {
         if work.requires.is_empty() {
-            Action::Configure {
-                setting: "nodes.<node>.roles".to_string(),
-                says: format!("declare '{}' on a second node", work.role.name()),
-            }
+            Action::configure(
+                "nodes.<node>.roles",
+                format!("declare '{}' on a second node", work.role.name()),
+            )
         } else {
-            Action::Configure {
-                setting: "nodes.<node>.capabilities".to_string(),
-                says: format!(
+            Action::configure(
+                "nodes.<node>.capabilities",
+                format!(
                     "declare {} on a second node serving its stage",
                     work.requires.join(", ")
                 ),
-            }
+            )
         }
     };
     let others: Vec<String> = work
@@ -266,11 +268,18 @@ fn worked(work: &Work, given: &Redundancy) -> Line {
         work.name,
         work.application
     );
-    Line::found(name, listed(&work.runs_on), &finding)
+    Line::found(name, listed(&work.runs_on), finding)
 }
 
 /// What a failover of the Send Port `send` would lose, said into `found`.
-fn sending(send: &Send, found: (&mut Vec<String>, &mut Vec<Action>, &mut Vec<Behind>)) {
+fn sending(
+    send: &Send,
+    found: (
+        &mut Vec<String>,
+        &mut Vec<Action<'static>>,
+        &mut Vec<Behind<'static>>,
+    ),
+) {
     let (says, actions, behind) = found;
     behind.extend(
         send.leaves_by
@@ -294,19 +303,14 @@ fn sending(send: &Send, found: (&mut Vec<String>, &mut Vec<Action>, &mut Vec<Beh
                 "It names {} Send Locations and no failover: {fails}.",
                 send.leaves_by.len()
             ));
-            actions.push(Action::Configure {
-                setting: "failover".to_string(),
-                says: "\"next\"".to_string(),
-            });
+            actions.push(Action::configure("failover", "\"next\""));
         }
         (None, _) => {
             says.push(format!("It leaves by one Send Location: {fails}."));
-            actions.push(Action::Configure {
-                setting: "send_locations".to_string(),
-                says: format!(
-                    "name a second Send Location after '{first}', with failover = \"next\""
-                ),
-            });
+            actions.push(Action::configure(
+                "send_locations",
+                format!("name a second Send Location after '{first}', with failover = \"next\""),
+            ));
         }
     }
 }
