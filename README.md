@@ -11,9 +11,11 @@ whole and answering one `report::Sheet` of findings.
 A row per role, one for Xmip Storage, one for its standbys' lag and one per
 piece of work — a Receive Location, a Send Port, a Work Process — with the
 nodes it is on. A part only one node stands for, or none, is a gap with the
-setting that closes it; Xmip Storage with standbys is a gap while a primary
-that vanishes is waited for, never replaced, until a witness is built
-(ADR-0056, amendment 2026-11-08; open problem 45), and the lag row says
+setting that closes it. A single embedded store owns its data locally.
+For a witnessed pair the report names its configured witness, the set and
+the requirement for two durable copies. If a grant expires, only a new
+grant can authorize writes. Storage endpoints are not database replicas.
+Database providers manage their own failover policies. The lag row shows
 where every surface shows each standby's lag; a Send Port naming no second
 Send Location to fail over to says the Message fails once its retries are
 spent. What it presents is `configure::redundancy`'s one reading of the

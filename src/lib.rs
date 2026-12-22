@@ -11,8 +11,8 @@
 //! many of each part the file gives, and the rules ADR-0056 records: a
 //! Receive Location and a Send Port run on one node and a Work Process on
 //! every node able to; a primary Storage node stopped in order hands over
-//! to a ready standby, and one that vanishes is waited for until a witness
-//! is built (amendment 2026-11-08; open problem 45). A standby's lag is
+//! to a ready standby, and a witnessed pair requires both copies
+//! before acknowledging writes. A standby's lag is
 //! measured by the running primary, so the file says where it is seen.
 //!
 //! A module of its own, `xmip-core-report-resilience`, answering through the
@@ -50,7 +50,13 @@ pub const REPORT: Whole = Whole {
          actions that close a gap",
     ],
     titled: |cluster| format!("What stands while a node of cluster {cluster} is gone"),
-    lines: |cluster, _| rows(cluster),
+    lines: |cluster, installation| {
+        let server = match installation.at_rest("runtime") {
+            report::AtRest::Server(name) => Some(name),
+            _ => None,
+        };
+        configured(cluster, server)
+    },
 };
 
 /// The record the rules it presents are Xmip's own in.
@@ -62,9 +68,17 @@ const RECORD: &str = "ADR-0056";
 /// # Errors
 /// Where the file does not read as a cluster's.
 pub fn rows(cluster: &str) -> Result<Vec<Line<'static>>, String> {
+    configured(cluster, None)
+}
+
+fn configured(cluster: &str, server: Option<&str>) -> Result<Vec<Line<'static>>, String> {
     let given = redundancy::of(cluster)?;
     let mut rows = roles(&given);
-    rows.extend(storage(&given.storage));
+    if let Some(name) = server {
+        rows.extend(database::rows(name));
+    } else {
+        rows.extend(storage(&given.storage));
+    }
     rows.extend(given.work.iter().map(|work| worked(work, &given)));
     Ok(rows)
 }
@@ -80,6 +94,19 @@ fn roles(given: &Redundancy) -> Vec<Line<'static>> {
                 .iter()
                 .map(|node| Behind::setting(format!("nodes.{node}.roles"), name))
                 .collect();
+            if name == "witness" {
+                return Line::found(
+                    "The witness role",
+                    listed(nodes),
+                    Finding::gap(
+                        "The witness grants one writer. If grants expire, writes pause.",
+                        behind,
+                        vec![Action::outside(
+                            "Protect the independent witness and its grant database.",
+                        )],
+                    ),
+                );
+            }
             let declare = || {
                 vec![Action::configure(
                     "nodes.<node>.roles",
@@ -126,7 +153,7 @@ fn storage(storage: &Storage) -> [Line<'static>; 2] {
     let list = || {
         Action::configure(
             "storage.nodes",
-            "list two Storage nodes at least, the first the first primary",
+            "review local ownership and outage tolerance with the database administrator",
         )
     };
     // Each entry by its node's name where it names a node of the file.
@@ -158,13 +185,52 @@ fn storage(storage: &Storage) -> [Line<'static>; 2] {
             ),
             Finding::not_applicable("Xmip Storage has no standby to lag.", behind),
         ),
+        [primary, standby] => {
+            let finding = if let Some(witness) = &storage.witness {
+                let address = &witness.address;
+                let set = witness.set;
+                let mut facts = behind.clone();
+                facts.push(Behind::setting(
+                    "storage.witness.address",
+                    address.to_string(),
+                ));
+                facts.push(Behind::setting("storage.witness.set", set.to_string()));
+                Finding::evidence(
+                    format!(
+                        "{primary} and {standby} must both persist writes. Witness {address} \
+                        grants one writer for set {set}. After a primary failure the standby \
+                        can take over once the previous grant expires. Writes wait for both copies."
+                    ),
+                    facts,
+                )
+            } else {
+                Finding::gap(
+                    "This embedded pair uses planned handover. If the primary disappears, \
+                     writes wait for it to return. Asynchronous changes can be lost.",
+                    behind.clone(),
+                    vec![Action::outside(
+                        "Ask the database administrator whether to enable \
+                        an independent witness for automatic takeover.",
+                    )],
+                )
+            };
+            (
+                finding,
+                Finding::evidence(
+                    format!(
+                        "Check live replication lag on {primary}/storage while {primary} leads."
+                    ),
+                    behind,
+                ),
+            )
+        }
         [primary, standbys @ ..] => (
             Finding::gap(
                 format!(
                     "{primary} is the first primary and {} its standby, each copying the \
                      primary's writes in order, asynchronously. A primary stopped in order \
                      hands over to a ready standby and loses nothing; one killed or cut off \
-                     is waited for, never replaced, until a witness is built (open problem \
+                     is waited for, never replaced, in this configuration (open problem \
                      45), and loses the writes it had not handed on.",
                     standbys.join(", ")
                 ),
@@ -323,6 +389,8 @@ fn listed(nodes: &[String]) -> String {
         nodes.join(", ")
     }
 }
+
+mod database;
 
 #[cfg(test)]
 mod tests;

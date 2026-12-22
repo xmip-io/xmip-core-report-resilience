@@ -10,8 +10,8 @@ fn row<'r>(rows: &'r [Line<'_>], name: &str) -> &'r Line<'r> {
         .unwrap_or_else(|| panic!("no row '{name}'"))
 }
 
-/// The Reference Environment: a row per role, Xmip Storage a gap while no
-/// witness replaces a primary that vanishes, its standby's lag where it is
+/// The Reference Environment: a row per role, evidence of the configured
+/// witness and two durable copies, its standby's lag where it is
 /// seen, work one node alone may take a gap, and a Send Port failing over
 /// to a second Send Location losing nothing.
 #[test]
@@ -31,11 +31,9 @@ fn the_reference_environment_shows_each_part_and_its_single_points() {
         assert_eq!(found.detail, nodes.join(", "));
     }
     let storage = row(&rows, "Xmip Storage");
-    assert_eq!(storage.state, State::Gap.words());
-    assert!(matches!(
-        storage.actions.as_slice(),
-        [Action::Outside { .. }]
-    ));
+    assert_eq!(storage.state, State::Evidence.words());
+    let witness = given.storage.witness.as_ref().expect("configured witness");
+    assert!(storage.says.contains(witness.address.as_str()));
     let (primary, _) = given
         .storage
         .nodes
@@ -91,6 +89,42 @@ fn the_reference_environment_shows_each_part_and_its_single_points() {
     );
     assert_eq!(found.state, State::Gap.words());
     assert!(found.says.contains("the Message fails"), "{}", found.says);
+}
+
+#[test]
+fn the_database_administrator_controls_server_failover() {
+    let source = r#"
+[service]
+name = "orders"
+cluster_name = "orders"
+[nodes.one]
+roles = "storage"
+"#;
+    let whole =
+        Composed::cluster(source, Vec::new()).kept("runtime", report::AtRest::Server("mssql"));
+    let full = REPORT
+        .open(&whole, None, Some("Xmip Storage"))
+        .expect("report");
+    let says = full["full"]["says"].as_str().expect("finding");
+    assert!(says.contains("database administrator"));
+    assert!(!says.contains("witness"));
+}
+
+#[test]
+fn an_unwitnessed_pair_has_only_planned_handover() {
+    let source = r#"
+[storage]
+nodes = ["one:1", "two:2"]
+[nodes.one]
+roles = "storage"
+[nodes.two]
+roles = "storage"
+"#;
+    let report = rows(source).expect("planned handover");
+    let storage = row(&report, "Xmip Storage");
+    assert_eq!(storage.state, State::Gap.words());
+    assert!(storage.says.contains("planned handover"));
+    assert!(!report.iter().any(|entry| entry.name == "The witness role"));
 }
 
 /// One node to each role and one Storage node: every role a gap, Xmip
@@ -150,8 +184,12 @@ fn opened_it_answers_the_one_shape_on_the_cluster_s_file() {
     let full = REPORT
         .open(&whole, None, Some("Xmip Storage"))
         .expect("opens a row");
-    assert_eq!(full["full"]["state"], State::Gap.words());
-    assert_eq!(full["full"]["actions"][0]["kind"], "outside");
+    assert_eq!(full["full"]["state"], State::Evidence.words());
+    assert!(
+        full["full"]["says"]
+            .as_str()
+            .is_some_and(|s| s.contains("Witness"))
+    );
     let refused = REPORT
         .open(&Composed::of(LOCATIONS), None, None)
         .expect_err("a node's own document");
