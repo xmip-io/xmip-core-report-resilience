@@ -33,8 +33,8 @@ use report::{Action, Behind, Finding, Line};
 pub const NAME: &str = "Resilience";
 
 /// What it covers, in a sentence.
-pub const COVERS: &str = "Every single point of failure, each standby's lag behind its primary, \
-                          and what a failover would lose.";
+pub const COVERS: &str = "Configured single points of failure, what a failover could lose, \
+                          and where to check live standby lag.";
 
 /// The Resilience Report, as it is opened: a row per part, its detail the
 /// nodes the part is on.
