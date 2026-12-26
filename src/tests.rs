@@ -93,15 +93,14 @@ fn the_reference_environment_shows_each_part_and_its_single_points() {
 
 #[test]
 fn the_database_administrator_controls_server_failover() {
-    let source = r#"
-[service]
-name = "orders"
-cluster_name = "orders"
-[nodes.one]
-roles = "storage"
-"#;
+    let cluster = test_cluster();
+    let source = format!(
+        "[service]\nname = \"orders\"\ncluster_name = \"{}\"\n[nodes.{}]\nroles = \"storage\"\n",
+        cluster.name,
+        cluster.node(0).name
+    );
     let whole =
-        Composed::cluster(source, Vec::new()).kept("runtime", report::AtRest::Server("mssql"));
+        Composed::cluster(&source, Vec::new()).kept("runtime", report::AtRest::Server("mssql"));
     let full = REPORT
         .open(&whole, None, Some("Xmip Storage"))
         .expect("report");
@@ -112,15 +111,13 @@ roles = "storage"
 
 #[test]
 fn an_unwitnessed_pair_has_only_planned_handover() {
-    let source = r#"
-[storage]
-nodes = ["one:1", "two:2"]
-[nodes.one]
-roles = "storage"
-[nodes.two]
-roles = "storage"
-"#;
-    let report = rows(source).expect("planned handover");
+    let cluster = test_cluster();
+    let [one, two] = [0, 1].map(|place| cluster.node(place).name.clone());
+    let source = format!(
+        "[storage]\nnodes = [\"{one}:1\", \"{two}:2\"]\n\
+         [nodes.{one}]\nroles = \"storage\"\n[nodes.{two}]\nroles = \"storage\"\n"
+    );
+    let report = rows(&source).expect("planned handover");
     let storage = row(&report, "Xmip Storage");
     assert_eq!(storage.state, State::Gap.words());
     assert!(storage.says.contains("planned handover"));
